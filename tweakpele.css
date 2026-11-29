@@ -960,6 +960,27 @@ input[type="text"], .opt-row input[type="number"], .opt-row select, .title-input
   padding: 12px 14px 14px; overflow: auto;
   border-bottom: none; background: none;
 }
+.ai-prompt-field { display: grid; gap: 4px; }
+.ai-prompt-field > span:first-child { color: var(--ui-muted); font-size: 11px; }
+.ai-prompt-field small { color: var(--ui-muted); font-weight: 400; }
+.ai-prompt-head { display: flex; align-items: center; gap: 6px; }
+.ai-prompt-head .ai-craft-reset-btn { margin-left: auto; }
+.ai-contract-text {
+  margin: 0; padding: 7px 9px; max-height: 110px; overflow: auto;
+  border: 1px solid var(--ui-border-soft); border-radius: 5px;
+  background: var(--ui-panel-2); color: var(--ui-muted);
+  font: 11px/1.5 var(--ui-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.ai-craft-text {
+  width: 100%; min-width: 0; height: 130px; resize: vertical; padding: 6px 8px;
+  border: 1px solid var(--ui-border); border-radius: 5px;
+  background: var(--ui-panel-2); color: var(--ui-text); caret-color: var(--ui-accent);
+  font: 11.5px/1.5 var(--ui-mono);
+}
+.ai-craft-reset-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11.5px; padding: 3px 9px;
+}
 .palette-add-choice, .palette-editor, .palette-ai, .palette-ai-keyhint {
   padding: 12px 14px 14px; overflow: auto;
 }
