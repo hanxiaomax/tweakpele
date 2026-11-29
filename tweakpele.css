@@ -815,6 +815,30 @@ input[type="text"], .opt-row input[type="number"], .opt-row select, .title-input
   padding: 10px 12px; border-bottom: 1px solid var(--ui-border); font-size: 14px;
 }
 .dialog > p { margin: 10px 14px 0; }
+
+/* In-flight AI request: one accent light band traveling along the border of
+ * the busy dialog / chat panel. Ring via content-box xor mask; colors come
+ * only from --ui-accent in scope, so palette / theme changes recolor it. */
+@property --ai-band-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.dialog, .ai-chat-panel { position: relative; }
+.ai-inflight::before {
+  content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(from var(--ai-band-angle),
+    var(--ui-accent),
+    color-mix(in srgb, var(--ui-accent) 45%, transparent) 12%,
+    transparent 28%);
+  padding: 2px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: ai-band-travel 2.2s linear infinite;
+}
+@keyframes ai-band-travel { to { --ai-band-angle: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .ai-inflight::before { animation: none; background: var(--ui-accent); }
+}
 .starter-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 8px; padding: 12px 14px 14px; overflow: auto;

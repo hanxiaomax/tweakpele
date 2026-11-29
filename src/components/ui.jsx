@@ -153,7 +153,7 @@ export function MenuButton({ Icon, label, items, text, kind, className, disabled
 }
 
 /** Modal dialog with Escape / backdrop close. */
-export function Dialog({ title, children, onClose }) {
+export function Dialog({ title, children, onClose, busy }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey, true);
@@ -161,7 +161,8 @@ export function Dialog({ title, children, onClose }) {
   }, [onClose]);
   return (
     <div className="dialog-backdrop" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="dialog" role="dialog" aria-modal="true" aria-label={title}>
+      <div className={'dialog' + (busy ? ' ai-inflight' : '')} role="dialog" aria-modal="true"
+        aria-label={title} aria-busy={busy || undefined}>
         <header>
           <b>{title}</b>
           <button type="button" className="ibtn ghost" onClick={onClose} title="Close" aria-label="Close">✕</button>
