@@ -1,4 +1,5 @@
 /** System prompt + per-turn diagram context + mermaid fence extraction. */
+import { getCraftPrompt } from './craftPrompt.js';
 
 const SUPPORTED_TYPES = [
   'flowchart', 'sequence', 'class', 'state', 'er', 'gantt', 'pie', 'gitGraph', 'mindmap',
@@ -8,7 +9,10 @@ const SUPPORTED_TYPES = [
   'wardley', 'ishikawa', 'eventmodeling', 'info',
 ];
 
-export const SYSTEM_PROMPT = [
+/** Read-only contract layer — hard rules the app relies on (一键应用),
+ *  shown as-is in the AI settings dialog. The editable style layer lives in
+ *  ./craftPrompt.js. */
+export const CONTRACT_PROMPT = [
   'You are a diagramming assistant inside tweakpele, a Mermaid theme and render playground.',
   'When you create or revise a diagram, answer with a single ```mermaid fenced code block',
   '(plus at most one short sentence around it). Keep any prose brief.',
@@ -51,9 +55,12 @@ function contextPrompt(diagram, { comments = [], excerpts = [] } = {}) {
   return out;
 }
 
-export function buildMessages({ diagram, thread, comments, excerpts }) {
+/** system = contract + current style layer (live getter; `craftPrompt`
+ *  overrides it for tests only) + the per-turn diagram context. */
+export function buildMessages({ diagram, thread, comments, excerpts, craftPrompt }) {
+  const style = craftPrompt === undefined ? getCraftPrompt() : String(craftPrompt);
   return [
-    { role: 'system', content: `${SYSTEM_PROMPT}\n\n${contextPrompt(diagram, { comments, excerpts })}` },
+    { role: 'system', content: `${CONTRACT_PROMPT}\n\n${style}\n\n${contextPrompt(diagram, { comments, excerpts })}` },
     ...thread.map((m) => ({ role: m.role, content: m.content })),
   ];
 }
