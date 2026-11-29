@@ -9,8 +9,9 @@ import { useAiSettings } from '../ai/useAiSettings.js';
 /** Add-palette dialog: pick a path, then create manually or generate with AI. */
 export function AddPaletteDialog({ vars, onClose, onSave, onOpenAiSettings }) {
   const [mode, setMode] = useState('choose'); // choose | manual | ai
+  const [aiBusy, setAiBusy] = useState(false);
   return (
-    <Dialog title="Add palette" onClose={onClose}>
+    <Dialog title="Add palette" busy={aiBusy} onClose={onClose}>
       {mode === 'choose' && (
         <div className="palette-add-choice">
           <p className="muted">Build a palette by hand, or describe one and let AI draft it.</p>
@@ -28,8 +29,8 @@ export function AddPaletteDialog({ vars, onClose, onSave, onOpenAiSettings }) {
         <ManualPaletteForm vars={vars} onBack={() => setMode('choose')} onSave={onSave} />
       )}
       {mode === 'ai' && (
-        <AiPaletteForm onBack={() => setMode('choose')} onClose={onClose} onSave={onSave}
-          onOpenAiSettings={onOpenAiSettings} />
+        <AiPaletteForm onBusy={setAiBusy} onBack={() => setMode('choose')} onClose={onClose}
+          onSave={onSave} onOpenAiSettings={onOpenAiSettings} />
       )}
     </Dialog>
   );
@@ -87,7 +88,7 @@ function ManualPaletteForm({ vars, onBack, onSave }) {
 }
 
 /** AI generation: one-sentence style prompt → preview → save / regenerate / discard. */
-function AiPaletteForm({ onBack, onClose, onSave, onOpenAiSettings }) {
+function AiPaletteForm({ onBack, onClose, onSave, onOpenAiSettings, onBusy }) {
   const { apiKey, baseUrl, model } = useAiSettings();
   const [prompt, setPrompt] = useState('');
   const [preview, setPreview] = useState(null);
@@ -95,6 +96,11 @@ function AiPaletteForm({ onBack, onClose, onSave, onOpenAiSettings }) {
   const [error, setError] = useState('');
   const abortRef = useRef(null);
   useEffect(() => () => abortRef.current?.abort(), []);
+  // Report busy to the dialog frame (light band); reset when leaving the AI step.
+  useEffect(() => {
+    onBusy(busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
 
   const generate = async () => {
     const p = prompt.trim();

@@ -83,7 +83,8 @@ export default function AiChatPanel({ diagram, onChangeSource, onClose, notify }
   };
 
   return (
-    <aside className="ai-chat-panel" aria-label="AI chat">
+    <aside className={'ai-chat-panel' + (busy ? ' ai-inflight' : '')}
+      aria-label="AI chat" aria-busy={busy || undefined}>
       <header className="ai-chat-head">
         <b>AI chat</b>
         <IconButton Icon={X} label="Close AI chat" onClick={onClose} />
