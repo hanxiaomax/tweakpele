@@ -1,7 +1,7 @@
 /** Build diagrams/bundle.js and src/main.jsx → assets/app.js (committed; GitHub Pages serves them statically). */
 import * as esbuild from 'esbuild';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 /** Bundle diagrams/manifest.json + diagrams/*.mmd into diagrams/bundle.js (file:// fallback). */
@@ -19,35 +19,79 @@ export function bundleDiagrams() {
   return manifest.length;
 }
 
-/** Shared esbuild options for production (`build.mjs`) and watch (`dev.mjs`). */
-export function createEsbuildOptions({ dev = false } = {}) {
+/** Shared esbuild options for production (`build.mjs`) and watch (`dev.mjs`).
+ *  ESM + splitting so the Board editor (`src/board/BoardEditor.jsx`) is only
+ *  downloaded behind its dynamic import; `tldrawCssHref` bakes the cache-busted
+ *  stylesheet href into the bundle instead of hand-editing hashes. */
+export function createEsbuildOptions({ dev = false, tldrawCssHref = './assets/tldraw.css' } = {}) {
   return {
     entryPoints: ['src/main.jsx'],
     bundle: true,
     minify: !dev,
     sourcemap: dev ? 'inline' : false,
-    format: 'iife',
+    format: 'esm',
+    splitting: true,
+    outdir: 'assets',
+    entryNames: 'app',
+    chunkNames: 'chunk-[hash]',
     target: ['es2019'],
-    outfile: 'assets/app.js',
     jsx: 'automatic',
-    define: { 'process.env.NODE_ENV': dev ? '"development"' : '"production"' },
+    define: {
+      'process.env.NODE_ENV': dev ? '"development"' : '"production"',
+      'process.env.TLDRAW_CSS_HREF': JSON.stringify(tldrawCssHref),
+    },
     legalComments: 'none',
     metafile: true,
     banner: { js: '/* tweakpele UI — built from src/ with esbuild: npm run build */' },
   };
 }
 
+/** Standalone tldraw stylesheet → assets/tldraw.css. Kept out of the app entry
+ *  so tldraw's CSS never loads on the Pele / Mermaid / SVG / Compare views. */
+export function createTldrawCssOptions({ dev = false } = {}) {
+  return {
+    entryPoints: ['node_modules/tldraw/tldraw.css'],
+    bundle: true,
+    minify: !dev,
+    outdir: 'assets',
+    entryNames: 'tldraw',
+    metafile: true,
+  };
+}
+
+/** Remove stale hashed chunks / esbuild CSS from previous production builds;
+ *  `kept` is this build's output set (never touches vendor or hand-made files). */
+function cleanStaleAssets(kept) {
+  for (const name of readdirSync('assets')) {
+    const rel = `assets/${name}`;
+    if (kept.has(rel)) continue;
+    if (/^chunk-.*\.js$/.test(name) || name.endsWith('.css')) {
+      try { unlinkSync(rel); } catch (_) { /* ignore */ }
+    }
+  }
+}
+
 async function main() {
   const count = bundleDiagrams();
   console.log('bundled', count, 'diagrams');
 
-  const result = await esbuild.build(createEsbuildOptions({ dev: false }));
+  const cssResult = await esbuild.build(createTldrawCssOptions({ dev: false }));
+  const tldrawCssHash = createHash('sha256').update(readFileSync('assets/tldraw.css')).digest('hex').slice(0, 8);
+
+  const result = await esbuild.build(
+    createEsbuildOptions({ dev: false, tldrawCssHref: `./assets/tldraw.css?v=${tldrawCssHash}` }),
+  );
 
   const sizes = {};
-  for (const [file, info] of Object.entries(result.metafile.outputs)) {
-    if (!file.startsWith('assets/')) continue;
-    sizes[file] = (info.bytes / 1024).toFixed(1) + ' KB';
+  const kept = new Set();
+  for (const res of [cssResult, result]) {
+    for (const [file, info] of Object.entries(res.metafile.outputs)) {
+      if (!file.startsWith('assets/')) continue;
+      kept.add(file);
+      sizes[file] = (info.bytes / 1024).toFixed(1) + ' KB';
+    }
   }
+  cleanStaleAssets(kept);
   console.log('built', sizes);
 
   // Bust GitHub Pages CDN/browser cache for CSS/JS after each build.
@@ -58,7 +102,7 @@ async function main() {
     .replace(/href="\.\/tweakpele\.css(?:\?v=[^"]*)?"/, `href="./tweakpele.css?v=${cssHash}"`)
     .replace(/src="\.\/assets\/app\.js(?:\?v=[^"]*)?"/, `src="./assets/app.js?v=${jsHash}"`);
   writeFileSync('index.html', html);
-  console.log('cache-bust', { css: cssHash, js: jsHash });
+  console.log('cache-bust', { css: cssHash, js: jsHash, tldrawCss: tldrawCssHash });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

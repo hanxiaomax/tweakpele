@@ -9,6 +9,7 @@ import {
 } from 'react-icons/lu';
 import PeleHost from './PeleHost.jsx';
 import AiChatPanel from './AiChatPanel.jsx';
+import BoardView from '../board/BoardView.jsx';
 import C4StylePanel from './C4StylePanel.jsx';
 import CommentPins from './CommentPins.jsx';
 import DiagramTypePanel from './DiagramTypePanel.jsx';
@@ -17,6 +18,7 @@ import EditorSidebar from './EditorSidebar.jsx';
 import { IconButton, MenuButton } from './ui.jsx';
 import { exportDiagram, parseSvgMarkup, peleStyleVars, slugify } from '../export.js';
 import { loadComments, saveComments } from '../ai/comments.js';
+import { attachBoardSelection } from '../board/service.js';
 import { clamp, detectDiagramType } from '../lib.js';
 import { hasTypeSpecificFields, mergeDiagramVars } from '../diagramOverrides.js';
 import { isC4Source, parseC4Model, selectionFromSvgTarget, applySelectionHighlight } from '../c4.js';
@@ -57,6 +59,8 @@ export default function FocusedView({
   const [pinTool, setPinTool] = useState(false);
   const [comments, setComments] = useState(() => loadComments(diagram.id));
   const [excerpts, setExcerpts] = useState([]);
+  // Board 「加入对话」 chip: a snapshot of the Board selection at attach time
+  const [boardSel, setBoardSel] = useState(null);
   const c4 = isC4Source(diagram.source);
   // Same vars as the copy/download paths: global toolbox + per-diagram overrides.
   const themeVars = mergeDiagramVars(vars, styleApi?.overrides?.[diagram.id]?.vars);
@@ -70,6 +74,7 @@ export default function FocusedView({
   useEffect(() => {
     setComments(loadComments(diagram.id));
     setExcerpts([]);
+    setBoardSel(null);
   }, [diagram.id]);
 
   // The pin tool only places pins while the panel is open on the Pele view.
@@ -91,9 +96,9 @@ export default function FocusedView({
     if (!el) return undefined;
     const onWheel = (e) => {
       if (e.ctrlKey && e.target.closest?.('.editor-sidebar, .ai-chat-panel')) { e.preventDefault(); return; }
-      if (e.target.closest && e.target.closest('input, textarea, select, button, a, .editor-sidebar, .ai-chat-panel, .diagram-style-panel, .c4-style-panel, .pele-zoom')) {
-        // Still allow Ctrl+wheel density over chrome except form fields / sidebar / AI panel
-        if (!(e.ctrlKey && onCtrlWheelCols) || e.target.closest('input, textarea, select, .editor-sidebar, .ai-chat-panel')) return;
+      if (e.target.closest && e.target.closest('input, textarea, select, button, a, .editor-sidebar, .ai-chat-panel, .diagram-style-panel, .c4-style-panel, .pele-zoom, .board-root, .tl-container')) {
+        // Still allow Ctrl+wheel density over chrome except form fields / sidebar / AI panel / Board (tldraw owns its wheel)
+        if (!(e.ctrlKey && onCtrlWheelCols) || e.target.closest('input, textarea, select, .editor-sidebar, .ai-chat-panel, .board-root, .tl-container')) return;
       }
       const dy = e.deltaY;
       if (!dy) return;
@@ -167,6 +172,14 @@ export default function FocusedView({
   // 「加入对话」 from the editor: attach the excerpt and make sure the panel is open.
   const attachExcerpt = (x) => {
     setExcerpts((prev) => (prev.some((p) => p.start === x.start && p.end === x.end) ? prev : [...prev, x]));
+    setAiOpen(true);
+  };
+
+  // 「加入对话」 from the Board: snapshot the current selection as a chip.
+  const attachBoard = () => {
+    const ctx = attachBoardSelection();
+    if (!ctx) { notify('Select shapes on the Board first'); return; }
+    setBoardSel(ctx);
     setAiOpen(true);
   };
 
@@ -342,7 +355,23 @@ export default function FocusedView({
               onDelete={deleteComment}
             />
           )}
-          {view !== 'pele' && (
+          {view === 'board' && (
+            <>
+              {/* Off-screen host with a real layout size keeps `peleSvg` fresh
+                  (source/theme edits while on Board) without capturing input. */}
+              <div className="board-pele-hidden" aria-hidden="true">
+                <PeleHost source={diagram.source} options={options} onResult={(r) => setPeleSvg(r.svg)} />
+              </div>
+              <BoardView
+                diagram={diagram}
+                peleSvg={peleSvg}
+                themeScopeRef={bodyRef}
+                notify={notify}
+                onAttachSelection={attachBoard}
+              />
+            </>
+          )}
+          {view !== 'pele' && view !== 'board' && (
             <DiagramAltBody
               view={view}
               source={diagram.source}
@@ -375,6 +404,9 @@ export default function FocusedView({
             onDeleteComment={deleteComment}
             excerpts={excerpts}
             onExcerptsChange={setExcerpts}
+            view={view}
+            boardSelection={boardSel}
+            onBoardSelectionChange={setBoardSel}
           />
         )}
       </div>

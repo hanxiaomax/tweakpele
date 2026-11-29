@@ -14,6 +14,7 @@ const VIEWS = [
   ['mermaid', 'Mermaid', 'Mermaid view'],
   ['svg', 'SVG', 'SVG source view'],
   ['compare', 'Compare', 'Compare Pele and Mermaid'],
+  ['board', 'Board', 'Board view'],
 ];
 const LAYOUTS = [
   ['elk', Network, 'ELK layout (ignores curve, nodeSpacing and rankSpacing)'],
@@ -84,7 +85,7 @@ export function DiagramViewSwitch({ view, onChange, tone }) {
 
 /** The non-Pele panes; the Pele pane stays in the host view so its interactions are untouched. */
 export function DiagramAltBody({ view, source, options, peleSvg, onPeleSvg, stock, compat, onToggleCompat, layout, onLayoutChange, bodyTone }) {
-  if (view === 'pele') return null;
+  if (view === 'pele' || view === 'board') return null;
 
   const mermaidBody = stock.error
     ? <div className="diagram-view-error">{stock.error}</div>

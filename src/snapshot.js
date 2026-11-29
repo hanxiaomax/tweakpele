@@ -10,8 +10,9 @@ export const SNAPSHOT_DIAGRAM_ID = 'tweakpele-snapshot';
  *  (tweakpele.ai.secret.v1), settings (tweakpele.ai.settings.v1), chat
  *  threads (tweakpele.ai.threads.v1), canvas comments
  *  (tweakpele.ai.comments.v1), or the editable craft prompt
- *  (tweakpele.ai.craft-prompt.v1) stay browser-local, and so does the
- *  custom-palette library (tweakpele.custom-palettes.v1). Applies to
+ *  (tweakpele.ai.craft-prompt.v1) stay browser-local, and so do the
+ *  custom-palette library (tweakpele.custom-palettes.v1) and the Board
+ *  whiteboard documents (tweakpele.board.v1). Applies to
  *  buildSnapshot and buildCanvasSnapshot below. */
 export function buildSnapshot(vars, optVals, diagram) {
   return {

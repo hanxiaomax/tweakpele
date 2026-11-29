@@ -6,6 +6,8 @@ import {
 import { IconButton } from './ui.jsx';
 import { chatCompletions } from '../ai/client.js';
 import { buildMessages, extractMermaidFence } from '../ai/prompt.js';
+import { extractBoardOps } from '../board/ops.js';
+import { applyBoardOpsToEditor, getBoardContext } from '../board/service.js';
 import { loadThread, saveThread } from '../ai/threads.js';
 import { commentLocationHint } from '../ai/comments.js';
 import { useAiSettings, openSettings } from '../ai/useAiSettings.js';
@@ -13,6 +15,14 @@ import { useAiSettings, openSettings } from '../ai/useAiSettings.js';
 const rangeLabel = (a) => (a.startLine === a.endLine
   ? `第 ${a.startLine} 行`
   : `第 ${a.startLine}–${a.endLine} 行`);
+
+/** Live Board context for this turn: the attached chip when there is one,
+ *  else the live selection/page when the current view is Board. */
+function boardContextFor(view, boardSelection) {
+  if (boardSelection) return boardSelection;
+  if (view === 'board') return getBoardContext();
+  return null;
+}
 
 /**
  * Right-side AI chat inside the focused view: generate or revise the current
@@ -28,6 +38,7 @@ export default function AiChatPanel({
   pinTool = false, onPinToolChange, pinToolEnabled = true,
   comments = [], onUpdateComment, onDeleteComment,
   excerpts = [], onExcerptsChange,
+  view, boardSelection, onBoardSelectionChange,
 }) {
   const { apiKey, baseUrl, model } = useAiSettings();
   const [thread, setThread] = useState(() => loadThread(diagram.id));
@@ -39,7 +50,7 @@ export default function AiChatPanel({
   const idRef = useRef(diagram.id);
   // fresh values for the test hook without re-binding it every keystroke
   const latestRef = useRef({});
-  latestRef.current = { diagram, thread, comments, excerpts, input };
+  latestRef.current = { diagram, thread, comments, excerpts, input, view, boardSelection };
 
   // switching diagrams: abort in-flight work and swap to that diagram's thread
   if (idRef.current !== diagram.id) {
@@ -72,6 +83,8 @@ export default function AiChatPanel({
       return buildMessages({
         diagram: cur.diagram, thread: msgs,
         comments: cur.comments, excerpts: cur.excerpts,
+        view: cur.view,
+        board: boardContextFor(cur.view, cur.boardSelection),
       });
     };
     hook.getComments = () => (latestRef.current.comments || []).map((c) => ({ ...c }));
@@ -107,13 +120,17 @@ export default function AiChatPanel({
         baseUrl,
         apiKey,
         model,
-        messages: buildMessages({ diagram, thread: nextThread, comments, excerpts }),
+        messages: buildMessages({
+          diagram, thread: nextThread, comments, excerpts,
+          view, board: boardContextFor(view, boardSelection),
+        }),
         signal: ctl.signal,
       });
       const done = [...nextThread, { role: 'assistant', content: reply }];
       setThread(done);
       saveThread(diagram.id, done);
       onExcerptsChange?.([]); // sent — chips only survive failed/aborted sends
+      onBoardSelectionChange?.(null);
     } catch (e) {
       if (e && e.name === 'AbortError') return;
       setError(String(e && e.message ? e.message : e));
@@ -156,8 +173,12 @@ export default function AiChatPanel({
         )}
         {thread.map((m, i) => {
           const fence = m.role === 'assistant' ? extractMermaidFence(m.content) : null;
-          const prose = fence != null
-            ? m.content.replace(/```mermaid[ \t]*\r?\n[\s\S]*?```/gi, '').trim()
+          const boardOps = m.role === 'assistant' ? extractBoardOps(m.content) : null;
+          const prose = (fence != null || boardOps != null)
+            ? m.content
+              .replace(/```mermaid[ \t]*\r?\n[\s\S]*?```/gi, '')
+              .replace(/```tweakpele-board[ \t]*\r?\n[\s\S]*?```/gi, '')
+              .trim()
             : m.content;
           return (
             <div key={i} className={`ai-msg ${m.role}`}>
@@ -178,6 +199,18 @@ export default function AiChatPanel({
                     一键应用
                   </button>
                 </>
+              )}
+              {boardOps != null && (
+                <button
+                  type="button" className="btn ai-apply-btn"
+                  aria-label="Apply canvas operations to the Board" title="Apply canvas operations to the Board"
+                  onClick={() => {
+                    const res = applyBoardOpsToEditor(boardOps);
+                    notify?.(res.ok ? `Applied ${res.count} canvas ops` : res.error);
+                  }}
+                >
+                  应用到画布
+                </button>
               )}
             </div>
           );
@@ -224,8 +257,8 @@ export default function AiChatPanel({
 
       {error && <div className="ai-chat-error" role="alert">{error}</div>}
 
-      {excerpts.length > 0 && (
-        <div className="ai-chat-chips" aria-label="Attached editor selections">
+      {(excerpts.length > 0 || boardSelection) && (
+        <div className="ai-chat-chips" aria-label="Attached editor and Board selections">
           {excerpts.map((x, i) => (
             <span key={`${x.start}-${x.end}-${i}`} className="ai-excerpt-chip" title={x.text}>
               <span className="ai-excerpt-range">{rangeLabel(x)}</span>
@@ -236,6 +269,19 @@ export default function AiChatPanel({
               />
             </span>
           ))}
+          {boardSelection && (
+            <span
+              className="ai-excerpt-chip ai-board-chip"
+              title={boardSelection.shapes.map((s) => `${s.type} ${s.id}`).join('\n')}
+            >
+              <span className="ai-excerpt-range">画布选区</span>
+              <code>{boardSelection.shapes.length} shapes</code>
+              <IconButton
+                Icon={X} label="Remove Board selection" className="tiny"
+                onClick={() => onBoardSelectionChange?.(null)}
+              />
+            </span>
+          )}
         </div>
       )}
 

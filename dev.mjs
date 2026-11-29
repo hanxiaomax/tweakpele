@@ -3,7 +3,7 @@ import * as esbuild from 'esbuild';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync, watch } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
-import { bundleDiagrams, createEsbuildOptions } from './build.mjs';
+import { bundleDiagrams, createEsbuildOptions, createTldrawCssOptions } from './build.mjs';
 
 const ROOT = process.cwd();
 const HOST = process.env.HOST || '127.0.0.1';
@@ -110,6 +110,11 @@ const ctx = await esbuild.context({
 });
 await ctx.watch();
 
+// Board stylesheet (standalone assets/tldraw.css, unhashed in dev) — rebuilt
+// on tldraw package updates just like the main bundle.
+const cssCtx = await esbuild.context(createTldrawCssOptions({ dev: true }));
+await cssCtx.watch();
+
 const watchers = [];
 let diagramTimer = null;
 watchers.push(
@@ -165,6 +170,7 @@ async function shutdown() {
   for (const w of watchers) w.close();
   for (const client of sseClients) client.end();
   await ctx.dispose();
+  await cssCtx.dispose();
   server.close(() => process.exit(0));
 }
 process.on('SIGINT', shutdown);
