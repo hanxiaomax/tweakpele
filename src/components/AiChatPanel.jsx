@@ -135,7 +135,8 @@ export default function AiChatPanel({
   };
 
   return (
-    <aside className="ai-chat-panel" aria-label="AI chat">
+    <aside className={'ai-chat-panel' + (busy ? ' ai-inflight' : '')}
+      aria-label="AI chat" aria-busy={busy || undefined}>
       <header className="ai-chat-head">
         <b>AI chat</b>
         <IconButton
