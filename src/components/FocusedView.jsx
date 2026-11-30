@@ -157,8 +157,8 @@ export default function FocusedView({
     const clean = saveComments(diagram.id, next);
     setComments(clean);
   };
-  const addComment = (nx, ny, nearby, text) =>
-    updateComments([...comments, { nx, ny, nearby, text }]);
+  const addComment = (draft) =>
+    updateComments([...comments, draft]);
   const updateComment = (id, text) =>
     updateComments(comments.map((c) => (c.id === id ? { ...c, text } : c)));
   const deleteComment = (id) =>

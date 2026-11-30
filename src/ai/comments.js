@@ -5,6 +5,7 @@ import { loadJSON, saveJSON } from '../lib.js';
 
 const COMMENTS_KEY = 'tweakpele.ai.comments.v1';
 const MAX_PER_DIAGRAM = 50;
+const TARGET_KINDS = ['node', 'edge', 'cluster'];
 
 function sanitizeComment(c, n) {
   if (!c || typeof c !== 'object') return null;
@@ -13,13 +14,21 @@ function sanitizeComment(c, n) {
   if (!Number.isFinite(nx) || !Number.isFinite(ny)) return null;
   const text = typeof c.text === 'string' ? c.text.slice(0, 500) : '';
   if (!text.trim()) return null;
-  return {
-    id: typeof c.id === 'string' && c.id ? c.id : `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+  const out = {
+    id: typeof c.id === 'string' && c.id ? c.id.slice(0, 120) : `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
     n,
     text: text.trim(),
     nx, ny,
     nearby: typeof c.nearby === 'string' ? c.nearby.slice(0, 60) : '',
   };
+  const targetKind = TARGET_KINDS.includes(c.targetKind) ? c.targetKind : '';
+  const targetId = typeof c.targetId === 'string' ? c.targetId.trim().slice(0, 120) : '';
+  if (targetKind && targetId) {
+    out.targetKind = targetKind;
+    out.targetId = targetId;
+    out.targetLabel = typeof c.targetLabel === 'string' ? c.targetLabel.trim().slice(0, 120) : '';
+  }
+  return out;
 }
 
 /** Current diagram's comments (renumbered 1..n), or [] — no secrets involved. */
@@ -45,8 +54,14 @@ export function saveComments(diagramId, comments) {
   return clean;
 }
 
-/** Short human hint like `42% from left, 18% from top, near "Web App"`. */
+/** Locator hint shared by the system prompt, chat list and pin tooltips:
+ *  Mermaid-source terms (kind + id + label) when the comment is anchored to
+ *  an element, otherwise a geometric fallback. */
 export function commentLocationHint(c) {
-  const pos = `${Math.round(c.nx * 100)}% from left, ${Math.round(c.ny * 100)}% from top`;
+  if (c.targetId) {
+    const label = c.targetLabel && c.targetLabel !== c.targetId ? ` ("${c.targetLabel}")` : '';
+    return `on ${c.targetKind || 'element'} ${c.targetId}${label}`;
+  }
+  const pos = `at ${Math.round(c.nx * 100)}% from left, ${Math.round(c.ny * 100)}% from top`;
   return c.nearby ? `${pos}, near "${c.nearby}"` : pos;
 }

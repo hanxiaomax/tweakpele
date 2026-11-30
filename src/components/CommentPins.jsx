@@ -3,18 +3,26 @@ import {
   LuCheck as Check, LuTrash2 as Trash2, LuX as X,
 } from 'react-icons/lu';
 import { IconButton } from './ui.jsx';
-import { clamp } from '../lib.js';
+import { commentLocationHint } from '../ai/comments.js';
 
 /**
  * Canvas comment pins over the focused Pele diagram (AI panel open, Pele view).
  * Pins are stored in diagram space — normalized against the SVG's intrinsic
  * width/height attributes — so Pele zoom/pan (viewBox changes) and resets keep
  * them on the same diagram spot; screen positions are recomputed via
- * getScreenCTM() on every viewBox/size/svg-node mutation.
+ * getScreenCTM() on every viewBox/size/svg-node mutation. Pins placed on a
+ * node/edge/cluster also store that element's data-id and re-anchor to its
+ * live box; nx/ny remain the fallback when the element is gone.
  */
 
 const DRAFT_KEY = '__draft__';
 const NEARBY_RADIUS = 140; // px screen distance for capturing nearby node text
+const HIT_PAD = 24; // px box pad for geometric node/edge hit-testing
+const HIT_SELECTORS = [
+  ['g.pele-node[data-id]', 'node'],
+  ['g.pele-edge[data-id]', 'edge'],
+  ['g.pele-cluster[data-id]', 'cluster'],
+];
 
 function findSvg(body) {
   return body ? body.querySelector('.pele-host svg.pele') : null;
@@ -72,8 +80,79 @@ function nearbyText(svg, clientX, clientY) {
   return best;
 }
 
+function cssEscape(s) {
+  if (typeof CSS !== 'undefined' && CSS.escape) return CSS.escape(s);
+  return String(s).replace(/"/g, '\\"');
+}
+
+/** { targetKind, targetId, targetLabel } for a node/edge/cluster element, or null. */
+function describeTarget(kind, el, svg) {
+  const targetId = (el.getAttribute('data-id') || '').trim();
+  if (!targetId) return null;
+  let label = '';
+  if (kind === 'edge') {
+    const lab = svg.querySelector(`.pele-edge-label[data-id="${cssEscape(targetId)}"]`);
+    label = (lab ? lab.textContent : '').replace(/\s+/g, ' ').trim();
+  } else {
+    const lab = el.querySelector(kind === 'node' ? '.pele-label, .pele-title' : '.pele-cluster-label, .pele-title');
+    label = (lab ? lab.textContent : '').replace(/\s+/g, ' ').trim();
+  }
+  return { targetKind: kind, targetId, targetLabel: label.slice(0, 120) };
+}
+
+/** Smallest matching element whose (padded) box contains or nearly contains the point. */
+function nearestBox(svg, clientX, clientY, sel) {
+  let best = null;
+  for (const el of svg.querySelectorAll(sel)) {
+    const r = el.getBoundingClientRect();
+    if (!r.width && !r.height) continue;
+    const dx = Math.max(r.left - clientX, 0, clientX - r.right);
+    const dy = Math.max(r.top - clientY, 0, clientY - r.bottom);
+    if (dx > HIT_PAD || dy > HIT_PAD) continue;
+    const d = dx * dx + dy * dy;
+    const area = r.width * r.height;
+    if (!best || d < best.d || (d === best.d && area < best.area)) best = { el, d, area };
+  }
+  return best ? best.el : null;
+}
+
+/** Element under the click, preferring node > edge > cluster (clusters wrap
+ *  nodes, so a plain contains-test would match the parent cluster first).
+ *  `allowBox` enables the geometric fallback for clicks Pele retargeted to
+ *  .pele-host after zoom/pan pointer capture. Returns a target or null. */
+function hitTarget(svg, clientX, clientY, allowBox) {
+  for (const [sel, kind] of HIT_SELECTORS) {
+    let el = null;
+    for (const e of document.elementsFromPoint(clientX, clientY)) {
+      const hit = e.closest && e.closest(sel);
+      if (hit && svg.contains(hit)) { el = hit; break; }
+    }
+    if (!el && allowBox) el = nearestBox(svg, clientX, clientY, sel);
+    if (el) {
+      const target = describeTarget(kind, el, svg);
+      if (target) return target;
+    }
+  }
+  return null;
+}
+
+/** Live element-box center for anchored comments, in client coordinates —
+ *  nodes and clusters re-anchor; edge bboxes are a poor visual fit, so those
+ *  keep the stored nx/ny point. */
+function anchoredPoint(svg, c) {
+  if (!c.targetId || c.targetKind === 'edge') return null;
+  const el = svg.querySelector(
+    `g.pele-node[data-id="${cssEscape(c.targetId)}"], g.pele-cluster[data-id="${cssEscape(c.targetId)}"]`,
+  );
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  if (!r.width && !r.height) return null;
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
 export default function CommentPins({ bodyRef, comments, pinTool, onAdd, onUpdate, onDelete }) {
-  // draft: { id?, n?, nx, ny, nearby, text } — placing a new pin or editing one
+  // draft: { id?, n?, nx, ny, nearby, text, targetKind?, targetId?, targetLabel? }
+  //        — placing a new pin or editing one
   const [draft, setDraft] = useState(null);
   const [pos, setPos] = useState({});      // key → { left, top } inside the layer
   const layerRef = useRef(null);
@@ -127,7 +206,7 @@ export default function CommentPins({ bodyRef, comments, pinTool, onAdd, onUpdat
       const { w, h } = intrinsicSize(svg);
       const items = draft ? [...comments, { ...draft, id: DRAFT_KEY }] : comments;
       for (const c of items) {
-        const p = svgUserToClient(svg, c.nx * w, c.ny * h);
+        const p = anchoredPoint(svg, c) || svgUserToClient(svg, c.nx * w, c.ny * h);
         if (!p) continue;
         next[c.id] = { left: p.x - rect.left, top: p.y - rect.top };
       }
@@ -144,18 +223,24 @@ export default function CommentPins({ bodyRef, comments, pinTool, onAdd, onUpdat
       if (e.target.closest && e.target.closest(
         '.pele-zoom, button, a, input, textarea, select, .c4-style-panel, .diagram-style-panel, .ai-pin-layer',
       )) return;
-      const svg = e.target.closest && e.target.closest('svg.pele');
+      // After Pele zoom/pan pointer capture, the click lands on .pele-host
+      // instead of the SVG — resolve the SVG from the body then.
+      const onSvg = !!(e.target.closest && e.target.closest('svg.pele'));
+      const inHost = !!(e.target.closest && e.target.closest('.pele-host'));
+      const svg = onSvg ? e.target.closest('svg.pele') : (inHost ? findSvg(body) : null);
       if (!svg) return;
       const p = svgUserPoint(svg, e.clientX, e.clientY);
       if (!p) return;
       const { w, h } = intrinsicSize(svg);
       e.preventDefault();
       e.stopPropagation();
+      const target = hitTarget(svg, e.clientX, e.clientY, inHost && !onSvg);
       setDraft({
-        nx: clamp(p.x / w, 0, 1),
-        ny: clamp(p.y / h, 0, 1),
-        nearby: nearbyText(svg, e.clientX, e.clientY),
+        nx: p.x / w,
+        ny: p.y / h,
+        nearby: target ? target.targetLabel : nearbyText(svg, e.clientX, e.clientY),
         text: '',
+        ...(target || {}),
       });
     };
     body.addEventListener('click', onClick, true);
@@ -175,7 +260,7 @@ export default function CommentPins({ bodyRef, comments, pinTool, onAdd, onUpdat
     const text = draft.text.trim();
     if (!text) { setDraft(null); return; } // empty confirm cancels, no pin left behind
     if (draft.id) onUpdate(draft.id, text);
-    else onAdd(draft.nx, draft.ny, draft.nearby, text);
+    else onAdd({ ...draft, text });
     setDraft(null);
   };
   const cancelDraft = () => setDraft(null);
@@ -190,7 +275,7 @@ export default function CommentPins({ bodyRef, comments, pinTool, onAdd, onUpdat
         <button
           key={c.id} type="button" className="ai-pin"
           style={pos[c.id]}
-          title={`${c.text}${c.nearby ? ` · near "${c.nearby}"` : ''}`}
+          title={`${c.text} — ${commentLocationHint(c)}`}
           aria-label={`Edit comment ${c.n}: ${c.text}`}
           onClick={(e) => { e.stopPropagation(); setDraft({ ...c, text: c.text }); }}
         >{c.n}</button>
