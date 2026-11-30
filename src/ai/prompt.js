@@ -1,5 +1,6 @@
 /** System prompt + per-turn diagram context + mermaid fence extraction. */
 import { getCraftPrompt } from './craftPrompt.js';
+import { commentLocationHint } from './comments.js';
 
 const SUPPORTED_TYPES = [
   'flowchart', 'sequence', 'class', 'state', 'er', 'gantt', 'pie', 'gitGraph', 'mindmap',
@@ -41,8 +42,7 @@ function contextPrompt(diagram, { comments = [], excerpts = [] } = {}) {
   if (comments.length) {
     out += '\n\nCanvas comments (numbered pins on the rendered diagram):';
     for (const c of comments) {
-      const pos = `${Math.round(c.nx * 100)}% from left, ${Math.round(c.ny * 100)}% from top`;
-      out += `\n#${c.n} at ${pos}${c.nearby ? `, near "${c.nearby}"` : ''} — ${c.text}`;
+      out += `\n#${c.n} ${commentLocationHint(c)} — ${c.text}`;
     }
   }
   if (excerpts.length) {
