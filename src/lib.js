@@ -37,6 +37,15 @@ export async function copyText(text) {
   }
 }
 
+export async function copyPng(blob) {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 /** Hash route: '#/' gallery · '#/edit/<id>' split editor · '#/md' markdown preview ·
  *  '#/s/<token>' share snapshot · '#/c/<token>' shared whole canvas.
  *  Empty hash (first open) is redirected to editor by App. */

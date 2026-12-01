@@ -115,16 +115,24 @@ function svgToPng(markup, width, height, scale = 2) {
   });
 }
 
-/** `svg` is a live svg element or Pele SVG markup; `vars` (optional) overrides computed-style reads. */
-export async function exportDiagram(svg, { format, background, filename, vars }) {
+/** `svg` is a live svg element or Pele SVG markup; `vars` (optional) overrides computed-style reads. Returns an image/png Blob. */
+export async function rasterizeDiagram(svg, { background, vars } = {}) {
   const el = typeof svg === 'string' ? parseSvgMarkup(svg) : svg;
   if (!el) throw new Error('Nothing to export');
   const { markup, width, height } = buildExportSvg(el, background, vars);
-  if (format === 'svg') {
-    download(new Blob([markup], { type: 'image/svg+xml;charset=utf-8' }), `${filename}.svg`);
-    return `${filename}.svg`;
+  return svgToPng(markup, width, height);
+}
+
+/** `svg` is a live svg element or Pele SVG markup; `vars` (optional) overrides computed-style reads. */
+export async function exportDiagram(svg, { format, background, filename, vars }) {
+  if (format === 'png') {
+    const blob = await rasterizeDiagram(svg, { background, vars });
+    download(blob, `${filename}.png`);
+    return `${filename}.png`;
   }
-  const blob = await svgToPng(markup, width, height);
-  download(blob, `${filename}.png`);
-  return `${filename}.png`;
+  const el = typeof svg === 'string' ? parseSvgMarkup(svg) : svg;
+  if (!el) throw new Error('Nothing to export');
+  const { markup } = buildExportSvg(el, background, vars);
+  download(new Blob([markup], { type: 'image/svg+xml;charset=utf-8' }), `${filename}.svg`);
+  return `${filename}.svg`;
 }
