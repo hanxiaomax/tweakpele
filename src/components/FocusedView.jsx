@@ -15,9 +15,9 @@ import DiagramTypePanel from './DiagramTypePanel.jsx';
 import { DiagramAltBody, DiagramViewSwitch, useDiagramViews } from './DiagramViews.jsx';
 import EditorSidebar from './EditorSidebar.jsx';
 import { IconButton, MenuButton } from './ui.jsx';
-import { exportDiagram, parseSvgMarkup, peleStyleVars, slugify } from '../export.js';
+import { exportDiagram, parseSvgMarkup, peleStyleVars, rasterizeDiagram, slugify } from '../export.js';
 import { loadComments, saveComments } from '../ai/comments.js';
-import { clamp, detectDiagramType } from '../lib.js';
+import { clamp, copyPng, detectDiagramType } from '../lib.js';
 import { hasTypeSpecificFields, mergeDiagramVars } from '../diagramOverrides.js';
 import { isC4Source, parseC4Model, selectionFromSvgTarget, applySelectionHighlight } from '../c4.js';
 
@@ -195,6 +195,13 @@ export default function FocusedView({
       .catch(() => notify('Export failed'));
   };
 
+  const copyPngImage = () => {
+    const svg = parseSvgMarkup(peleSvg);
+    if (!svg) { notify('Nothing to export'); return; }
+    copyPng(rasterizeDiagram(svg, { background: true, vars: peleStyleVars(peleSvg, bodyRef.current) }))
+      .then((ok) => notify(ok ? 'Copied PNG' : 'Copy failed'));
+  };
+
   const slideClass = slideDir > 0 ? ' slide-next' : slideDir < 0 ? ' slide-prev' : '';
 
   return (
@@ -227,6 +234,7 @@ export default function FocusedView({
             { label: 'Copy Mermaid source', Icon: Copy, onClick: () => onCopySource(diagram) },
             { label: 'Copy source with Mermaid theme', Icon: ClipboardCopy, onClick: () => onCopyMermaidSource?.(diagram) },
             { label: 'Copy SVG', Icon: Copy, disabled: !peleSvg, onClick: copySvg },
+            { label: 'Copy PNG', Icon: Copy, disabled: !peleSvg, onClick: copyPngImage },
             { sep: true },
             { label: 'Download PNG', Icon: Download, onClick: () => runExport('png', true) },
             { label: 'Download PNG (transparent)', Icon: Download, onClick: () => runExport('png', false) },
