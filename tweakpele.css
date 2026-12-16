@@ -57,6 +57,26 @@ body { overflow: hidden; }
 .top-actions .ibtn:hover { border-color: var(--ui-border); }
 .tool-sep { width: 1px; height: 16px; margin: 0 4px; background: var(--ui-border); flex: none; align-self: center; }
 
+/* ---------------- liquid glass site theme (chrome only) ----------------
+   The liquid-glass controls are clear glass: they bend the page behind them, so the
+   chrome needs something to bend. A soft mesh gradient sits on the body and the top
+   bar lets it through; every panel keeps its own plain background, so the diagram
+   area (and the Pele SVG) is never part of the mesh. Glass goes on top-bar controls
+   only (see LiquidGlassChrome.jsx). */
+[data-theme="liquid-glass"] { color-scheme: light; }
+[data-theme="liquid-glass"] body {
+  background:
+    radial-gradient(1100px 680px at 8% -14%, rgba(255, 197, 158, .55), transparent 62%),
+    radial-gradient(960px 620px at 92% -10%, rgba(150, 195, 255, .50), transparent 58%),
+    radial-gradient(1100px 950px at 50% 118%, rgba(198, 161, 255, .42), transparent 62%),
+    var(--ui-bg);
+}
+[data-theme="liquid-glass"] .topbar {
+  background: transparent;
+  border-bottom-color: color-mix(in srgb, var(--ui-border) 45%, transparent);
+}
+[data-theme="liquid-glass"] .top-actions { gap: 8px; }
+
 /* ---------------- buttons ---------------- */
 button { font: inherit; cursor: pointer; }
 .ibtn {

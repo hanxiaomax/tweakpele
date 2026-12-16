@@ -68,7 +68,7 @@ export default function App() {
   const {
     siteTheme, vars, optVals, cssBlock, optionsJson, mountOptions, varsStyle,
     setVars, setOptVals, forgetMeasures,
-    applyPresetVars, applyThemePreset, applyTheme, toggleTheme, resetFactory,
+    applyPresetVars, applyThemePreset, applyTheme, setSiteTheme, resetFactory,
     onVarChange, onOptChange, onOptReset,
     applySnapshotTheme, clearSnapshotTheme,
   } = theme;
@@ -534,7 +534,7 @@ export default function App() {
           <IconButton Icon={siteTheme === 'light' ? Moon : Sun}
             label={siteTheme === 'light' ? 'Switch to dark site theme' : 'Switch to light site theme'}
             pressed={siteTheme === 'dark'}
-            onClick={toggleTheme} />
+            onClick={() => setSiteTheme(siteTheme === 'light' ? 'dark' : 'light')} />
           {!inSession && route.view !== 'markdown' && (
             <IconButton
               Icon={viewMode === 'gallery' ? InfinityIcon : LayoutGrid}
