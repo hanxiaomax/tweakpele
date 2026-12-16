@@ -1,0 +1,8 @@
+/* Tailwind CSS v4 entry for the Liquid Glass site theme.
+   Built to assets/liquid-glass.css by build.mjs via @tailwindcss/cli and linked from index.html.
+   Utilities are scanned only from the verbatim liquid-glass components and the chrome wrapper,
+   so the plain light/dark chrome keeps its own CSS (tweakpele.css) untouched. */
+@import "tailwindcss";
+@source "../src/components/liquid-glass";
+@source "../src/components/LiquidGlassChrome.jsx";
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
