@@ -568,10 +568,15 @@ export default function App() {
           />
         ) : (
         <span className="top-actions">
-          <IconButton Icon={siteTheme === 'light' ? Moon : Sun}
-            label={siteTheme === 'light' ? 'Switch to dark site theme' : 'Switch to light site theme'}
-            pressed={siteTheme === 'dark'}
-            onClick={() => setSiteTheme(siteTheme === 'light' ? 'dark' : 'light')} />
+          <MenuButton
+            Icon={siteTheme === 'dark' ? Moon : Sun}
+            label="Site theme"
+            items={[
+              { label: 'Light', Icon: Sun, onClick: () => setSiteTheme('light') },
+              { label: 'Dark', Icon: Moon, onClick: () => setSiteTheme('dark') },
+              { label: 'Liquid Glass', onClick: () => setSiteTheme('liquid-glass') },
+            ]}
+          />
           {!inSession && route.view !== 'markdown' && (
             <IconButton
               Icon={viewMode === 'gallery' ? InfinityIcon : LayoutGrid}
