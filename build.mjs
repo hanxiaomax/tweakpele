@@ -1,8 +1,23 @@
 /** Build diagrams/bundle.js and src/main.jsx → assets/app.js (committed; GitHub Pages serves them statically). */
 import * as esbuild from 'esbuild';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+/** Tailwind CSS v4 entry for the Liquid Glass components → assets/liquid-glass.css. */
+const GLASS_ENTRY = 'styles/liquid-glass-entry.css';
+const GLASS_OUT = 'assets/liquid-glass.css';
+
+/** Compile the Tailwind entry (liquid-glass utilities) via @tailwindcss/cli. */
+export function buildGlassCss() {
+  const pkgDir = dirname(fileURLToPath(import.meta.resolve('@tailwindcss/cli/package.json')));
+  const result = spawnSync(process.execPath, [
+    join(pkgDir, 'dist/index.mjs'), '-i', GLASS_ENTRY, '-o', GLASS_OUT, '--minify',
+  ], { stdio: ['ignore', 'inherit', 'inherit'] });
+  if (result.status !== 0) throw new Error(`tailwindcss CLI failed (status ${result.status})`);
+}
 
 /** Bundle diagrams/manifest.json + diagrams/*.mmd into diagrams/bundle.js (file:// fallback). */
 export function bundleDiagrams() {
@@ -30,6 +45,8 @@ export function createEsbuildOptions({ dev = false } = {}) {
     target: ['es2019'],
     outfile: 'assets/app.js',
     jsx: 'automatic',
+    // the liquid-glass components are copied verbatim as .ts/.tsx
+    loader: { '.ts': 'ts', '.tsx': 'tsx' },
     define: { 'process.env.NODE_ENV': dev ? '"development"' : '"production"' },
     legalComments: 'none',
     metafile: true,
@@ -40,6 +57,8 @@ export function createEsbuildOptions({ dev = false } = {}) {
 async function main() {
   const count = bundleDiagrams();
   console.log('bundled', count, 'diagrams');
+
+  buildGlassCss();
 
   const result = await esbuild.build(createEsbuildOptions({ dev: false }));
 
@@ -53,9 +72,11 @@ async function main() {
   // Bust GitHub Pages CDN/browser cache for CSS/JS after each build.
   const jsHash = createHash('sha256').update(readFileSync('assets/app.js')).digest('hex').slice(0, 8);
   const cssHash = createHash('sha256').update(readFileSync('tweakpele.css')).digest('hex').slice(0, 8);
+  const glassHash = createHash('sha256').update(readFileSync(GLASS_OUT)).digest('hex').slice(0, 8);
   let html = readFileSync('index.html', 'utf8');
   html = html
     .replace(/href="\.\/tweakpele\.css(?:\?v=[^"]*)?"/, `href="./tweakpele.css?v=${cssHash}"`)
+    .replace(/href="\.\/assets\/liquid-glass\.css(?:\?v=[^"]*)?"/, `href="./assets/liquid-glass.css?v=${glassHash}"`)
     .replace(/src="\.\/assets\/app\.js(?:\?v=[^"]*)?"/, `src="./assets/app.js?v=${jsHash}"`);
   writeFileSync('index.html', html);
   console.log('cache-bust', { css: cssHash, js: jsHash });

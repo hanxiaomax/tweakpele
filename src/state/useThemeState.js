@@ -9,11 +9,15 @@ const VARS_KEY = 'tweakpele.vars.v1';
 const OPTS_KEY = 'tweakpele.opts.v1';
 const THEME_KEY = 'tweakpele.siteTheme';
 
-/** Global theme state: light/dark site theme, CSS vars, render options,
+/** Selectable site/chrome themes. Invalid persisted values fall back to `light`. */
+export const SITE_THEMES = ['light', 'dark', 'liquid-glass'];
+const readSiteTheme = (v) => (SITE_THEMES.includes(v) ? v : 'light');
+
+/** Global theme state: light/dark/liquid-glass site theme, CSS vars, render options,
  *  and the derived CSS block / options JSON / shared mount options.
  *  A session overlay (share snapshot) shadows vars/optVals without writing localStorage. */
 export function useThemeState({ notify, setStatus }) {
-  const [siteTheme, setSiteTheme] = usePersistedState(THEME_KEY, (v) => (v === 'dark' ? 'dark' : 'light'));
+  const [siteTheme, storeSiteTheme] = usePersistedState(THEME_KEY, readSiteTheme);
   const [storedVars, setStoredVars] = usePersistedState(VARS_KEY, (v) => ({ ...FACTORY, ...v }));
   const [storedOptVals, setStoredOptVals] = usePersistedState(OPTS_KEY, (v) => ({ ...factoryOpts(), ...v }));
   const [session, setSession] = useState(null); // { vars, optVals } | null
@@ -91,11 +95,12 @@ export function useThemeState({ notify, setStatus }) {
     try { window.__tweakpelePushTheme?.(preset.id); } catch (_) { /* ignore */ }
   }, [applyPresetVars, notify]);
 
-  const toggleTheme = () => {
-    const next = siteTheme === 'light' ? 'dark' : 'light';
-    if (!session) setSiteTheme(next);
-    notify(`Site theme · ${next}`);
-  };
+  /** Explicit site-theme picker: 'light' | 'dark' | 'liquid-glass'. */
+  const setSiteTheme = useCallback((next) => {
+    const valid = readSiteTheme(next);
+    if (!session) storeSiteTheme(valid);
+    notify(`Site theme · ${valid}`);
+  }, [session, storeSiteTheme, notify]);
   const resetFactory = () => {
     setOptVals(factoryOpts());
     applyPresetVars(FACTORY);
@@ -125,7 +130,7 @@ export function useThemeState({ notify, setStatus }) {
     siteTheme, vars, optVals, setVars, setOptVals, remeasureTick, forgetMeasures,
     cssBlock, optionsJson, mountOptions, varsStyle,
     debouncedOptVals, debouncedVars,
-    applyPresetVars, applyThemePreset, applyTheme, toggleTheme, resetFactory,
+    applyPresetVars, applyThemePreset, applyTheme, setSiteTheme, resetFactory,
     onVarChange, onOptChange, onOptReset,
     snapshotActive: !!session, applySnapshotTheme, clearSnapshotTheme,
   };
