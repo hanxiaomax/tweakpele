@@ -3,7 +3,7 @@ import * as esbuild from 'esbuild';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync, watch } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
-import { bundleDiagrams, buildGlassCss, createEsbuildOptions } from './build.mjs';
+import { bundleDiagrams, createEsbuildOptions } from './build.mjs';
 
 const ROOT = process.cwd();
 const HOST = process.env.HOST || '127.0.0.1';
@@ -88,13 +88,6 @@ const server = createServer((req, res) => {
 const count = bundleDiagrams();
 console.log(`[dev] bundled ${count} diagrams`);
 
-try {
-  buildGlassCss();
-  console.log('[dev] built assets/liquid-glass.css');
-} catch (err) {
-  console.error('[dev] liquid-glass CSS build failed:', err.message);
-}
-
 let firstBuild = true;
 const ctx = await esbuild.context({
   ...createEsbuildOptions({ dev: true }),
@@ -141,25 +134,6 @@ for (const file of ['tweakpele.css', 'index.html']) {
     watch(resolve(ROOT, file), () => {
       clearTimeout(timer);
       timer = setTimeout(() => broadcastReload(file), 60);
-    }),
-  );
-}
-
-// Liquid Glass: rebuild the Tailwind bundle when its sources change (the entry CSS,
-// the chrome wrapper, or any file directly in the verbatim component folder).
-for (const dir of ['styles/liquid-glass-entry.css', 'src/components/LiquidGlassChrome.jsx', 'src/components/liquid-glass']) {
-  let timer = null;
-  watchers.push(
-    watch(resolve(ROOT, dir), () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        try {
-          buildGlassCss();
-          broadcastReload('liquid-glass');
-        } catch (err) {
-          console.error('[dev] liquid-glass CSS rebuild failed:', err.message);
-        }
-      }, 150);
     }),
   );
 }

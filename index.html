@@ -7,13 +7,12 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="description" content="Live-editor for Pele diagram themes (CSS variables) and render options, with a Mermaid source editor and native-zoom preview." />
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="./tweakpele.css?v=1c6d9b29" />
-  <link rel="stylesheet" href="./assets/liquid-glass.css?v=a6b36d0b" />
+  <link rel="stylesheet" href="./tweakpele.css?v=ec324c09" />
   <script>
     // apply persisted theme before first paint (no flash)
     try {
       var t = JSON.parse(localStorage.getItem('tweakpele.siteTheme') || '"light"');
-      if (t === 'dark' || t === 'light' || t === 'liquid-glass') document.documentElement.dataset.theme = t;
+      if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
     } catch (e) { /* ignore */ }
   </script>
 </head>
@@ -24,6 +23,6 @@
 
   <script src="./vendor/pele.global.js"></script>
   <script src="./diagrams/bundle.js"></script>
-  <script src="./assets/app.js?v=4e50e874"></script>
+  <script src="./assets/app.js?v=ee53c788"></script>
 </body>
 </html>
