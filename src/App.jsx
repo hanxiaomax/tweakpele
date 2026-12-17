@@ -17,7 +17,6 @@ import Canvas from './components/Canvas.jsx';
 import FocusedView from './components/FocusedView.jsx';
 import MarkdownView from './components/MarkdownView.jsx';
 import AiSettingsDialog from './components/AiSettingsDialog.jsx';
-import LiquidGlassChrome from './components/LiquidGlassChrome.jsx';
 import { ContextMenu, Dialog, IconButton, MenuButton, Toast } from './components/ui.jsx';
 import { ALL_OPTS, OPT_GROUPS, STARTERS, THEME_PRESETS, exportOptions, themeFileJson } from './constants.js';
 import { copyText, navigate, newId, useHashRoute } from './lib.js';
@@ -69,7 +68,7 @@ export default function App() {
   const {
     siteTheme, vars, optVals, cssBlock, optionsJson, mountOptions, varsStyle,
     setVars, setOptVals, forgetMeasures,
-    applyPresetVars, applyThemePreset, applyTheme, setSiteTheme, resetFactory,
+    applyPresetVars, applyThemePreset, applyTheme, toggleTheme, resetFactory,
     onVarChange, onOptChange, onOptReset,
     applySnapshotTheme, clearSnapshotTheme,
   } = theme;
@@ -520,25 +519,6 @@ export default function App() {
     else if (focusedDiagram) openEditor(focusedDiagram.id);
   };
 
-  // ------------------------------------------------------------------ top-bar export & file menu
-  // Shared by the plain MenuButton chrome and the LiquidGlassChrome menu (a function so
-  // it re-evaluates on open).
-  const exportMenuItems = () => [
-    { label: 'Copy .pele CSS', Icon: ClipboardCopy, onClick: () => doCopy(cssBlock, '.pele CSS') },
-    { label: 'Copy render options JSON', Icon: Braces, onClick: () => doCopy(optionsJson, 'render options JSON') },
-    { label: 'Download theme file', Icon: Download, onClick: downloadTheme },
-    { sep: true },
-    { label: 'Copy Mermaid frontmatter', Icon: Copy, onClick: () => doCopy(mermaidFrontmatter(vars, exportOptions(optVals, vars), mermaidExportLayout), 'Mermaid frontmatter') },
-    { label: 'Download mermaid.config.json', Icon: Download, onClick: downloadMermaidConfig },
-    { sep: true },
-    ...(!inSession ? [{ label: 'Markdown preview', Icon: FileText, onClick: () => navigate({ view: 'markdown' }) }] : []),
-    { label: 'Import theme file', Icon: Upload, onClick: () => themeFileRef.current?.click() },
-    { label: 'Open snapshot file', Icon: FolderOpen, onClick: openSnapshotFile },
-    { sep: true },
-    { label: 'Reset factory theme & options', Icon: RotateCcw, onClick: resetFactory },
-    { label: 'Restore built-in samples', Icon: ArchiveRestore, onClick: restoreSamples },
-  ];
-
   return (
     <div className={'app' + (toolboxCollapsed ? ' toolbox-off' : '')}>
       <header className="topbar">
@@ -550,33 +530,11 @@ export default function App() {
         />
         <h1>tweakpele <small>Pele theme &amp; render playground</small></h1>
         <span className="status" aria-live="polite">{status}</span>
-        {siteTheme === 'liquid-glass' ? (
-          <LiquidGlassChrome
-            siteTheme={siteTheme}
-            onSiteThemeChange={setSiteTheme}
-            toolboxCollapsed={toolboxCollapsed}
-            onToggleToolbox={() => setToolboxCollapsed((c) => !c)}
-            showViewToggle={!inSession && route.view !== 'markdown'}
-            viewMode={viewMode}
-            onViewModeChange={() => setViewMode((m) => (m === 'gallery' ? 'canvas' : 'gallery'))}
-            canUndo={history.canUndo} canRedo={history.canRedo}
-            onUndo={history.undo} onRedo={history.redo}
-            onNew={() => setNewOpen(true)}
-            aiSettingsOpen={aiSettingsOpen}
-            onToggleAiSettings={() => (aiSettingsOpen ? closeSettings() : openSettings())}
-            exportItems={exportMenuItems}
-          />
-        ) : (
         <span className="top-actions">
-          <MenuButton
-            Icon={siteTheme === 'dark' ? Moon : Sun}
-            label="Site theme"
-            items={[
-              { label: 'Light', Icon: Sun, onClick: () => setSiteTheme('light') },
-              { label: 'Dark', Icon: Moon, onClick: () => setSiteTheme('dark') },
-              { label: 'Liquid Glass', onClick: () => setSiteTheme('liquid-glass') },
-            ]}
-          />
+          <IconButton Icon={siteTheme === 'light' ? Moon : Sun}
+            label={siteTheme === 'light' ? 'Switch to dark site theme' : 'Switch to light site theme'}
+            pressed={siteTheme === 'dark'}
+            onClick={toggleTheme} />
           {!inSession && route.view !== 'markdown' && (
             <IconButton
               Icon={viewMode === 'gallery' ? InfinityIcon : LayoutGrid}
@@ -592,9 +550,22 @@ export default function App() {
           <IconButton Icon={Settings2} label="AI settings" pressed={aiSettingsOpen}
             onClick={() => (aiSettingsOpen ? closeSettings() : openSettings())} />
           <span className="tool-sep" aria-hidden="true" />
-          <MenuButton Icon={EllipsisVertical} label="Export and file" items={exportMenuItems} />
+          <MenuButton Icon={EllipsisVertical} label="Export and file" items={() => [
+            { label: 'Copy .pele CSS', Icon: ClipboardCopy, onClick: () => doCopy(cssBlock, '.pele CSS') },
+            { label: 'Copy render options JSON', Icon: Braces, onClick: () => doCopy(optionsJson, 'render options JSON') },
+            { label: 'Download theme file', Icon: Download, onClick: downloadTheme },
+            { sep: true },
+            { label: 'Copy Mermaid frontmatter', Icon: Copy, onClick: () => doCopy(mermaidFrontmatter(vars, exportOptions(optVals, vars), mermaidExportLayout), 'Mermaid frontmatter') },
+            { label: 'Download mermaid.config.json', Icon: Download, onClick: downloadMermaidConfig },
+            { sep: true },
+            ...(!inSession ? [{ label: 'Markdown preview', Icon: FileText, onClick: () => navigate({ view: 'markdown' }) }] : []),
+            { label: 'Import theme file', Icon: Upload, onClick: () => themeFileRef.current?.click() },
+            { label: 'Open snapshot file', Icon: FolderOpen, onClick: openSnapshotFile },
+            { sep: true },
+            { label: 'Reset factory theme & options', Icon: RotateCcw, onClick: resetFactory },
+            { label: 'Restore built-in samples', Icon: ArchiveRestore, onClick: restoreSamples },
+          ]} />
         </span>
-        )}
       </header>
 
       <main className="layout">
